@@ -19,10 +19,37 @@ const CALIBRATIONS = {
 };
 const CONNECTED = ['waiting', 'live', 'sensor', 'silent'];
 const CALM = ['unsupported', 'off', 'opening', 'closing', 'waiting', 'running', 'done'];
+const KNOWN_CHIPS = ['0x68', '0x70'];
+
+/** Turns the board's last device.status line into player-facing words and a short sharing code. */
+export function describeSensor({ message = '', probeCode, i2cAddress, whoAmI } = {}) {
+  const chip = typeof whoAmI === 'string' ? whoAmI : '';
+  const address = i2cAddress || '0x68';
+  const share = code => `Share code: ${code}.`;
+  if (/MPU initialization failed/i.test(message))
+    return [`Sensor setup failed`, `The tilt sensor answered at ${address} but would not start${chip ? ` (chip ${chip})` : ''}. Reconnect the board; if it repeats, swap the sensor. ${share(`INIT ${chip || address}`)}`];
+  if (/Unexpected chip ID/i.test(message) || (chip && !KNOWN_CHIPS.includes(chip.toLowerCase())))
+    return [`Wrong chip (${chip || 'unknown'})`, `A device answered at ${address}, but it is not an MPU6050 or MPU6500 tilt sensor${chip ? ` (chip ID ${chip})` : ''}. Check that the right sensor module is fitted. ${share(`CHIP ${chip || 'unknown'} at ${address}`)}`];
+  if (/chip ID read failed/i.test(message))
+    return [`Sensor ID unreadable`, `The sensor answered at ${address}, but its chip ID could not be read. Check its power and wires. ${share(`ID-READ at ${address}`)}`];
+  if (probeCode !== undefined && probeCode !== 0)
+    return [`Sensor no ACK (${probeCode})`, `The tilt sensor did not answer at ${address} (I²C code ${probeCode}). Check its power, ground and wires. ${share(`NO-ACK ${probeCode} at ${address}`)}`];
+  if (/No I2C ACK/i.test(message))
+    return [`Sensor no ACK`, `The tilt sensor did not answer at 0x68 or 0x69. Check its power, ground and wires. ${share('NO-ACK 0x68 0x69')}`];
+  if (/I2C initialization failed/i.test(message))
+    return [`Board bus failed`, `The board could not start its I²C bus. Reconnect the board, then reset it. ${share('BUS')}`];
+  if (/Sensor read failed/i.test(message))
+    return [`Sensor stopped`, `The tilt sensor stopped answering. Check its wires, then reconnect the board. ${share('READ')}`];
+  if (chip)
+    return [`Sensor starting…`, `The tilt sensor was found at ${address} (chip ${chip}) and is starting up. ${share(`CHIP ${chip} at ${address}`)}`];
+  if (message)
+    return [`Sensor fault`, `The board reported a sensor fault: “${message}”. ${share(message)}`];
+  return LINKS.sensor;
+}
 
 /** What to tell the player about the board: `short` while playing, `detail` in the menus. */
-export function describeController({ link, calibration }) {
-  const [short, detail] = link === 'live' ? CALIBRATIONS[calibration] : LINKS[link];
+export function describeController({ link, calibration, diagnostic }) {
+  const [short, detail] = link === 'sensor' ? describeSensor(diagnostic) : link === 'live' ? CALIBRATIONS[calibration] : LINKS[link];
   return { connected: CONNECTED.includes(link), needsAction: !CALM.includes(link === 'live' ? calibration : link), short, detail };
 }
 

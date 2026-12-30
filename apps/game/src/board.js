@@ -19,6 +19,7 @@ export function createBoardInput(serial, now = () => performance.now()) {
   let link = serial ? 'off' : 'unsupported';
   let port = null, reader = null, reading = null, openedAt = 0;
   let tilt = null, tiltAt = -Infinity, deviceStatusAt = -Infinity;
+  let diagnostic = null;
   let level = null, calibration = 'none', held = [];
 
   const isLive = () => link === 'open' && now() - tiltAt < STALE_MS;
@@ -26,6 +27,7 @@ export function createBoardInput(serial, now = () => performance.now()) {
   function forgetTilt() {
     tilt = null;
     tiltAt = deviceStatusAt = -Infinity;
+    diagnostic = null;
   }
 
   function collectLevel() {
@@ -47,6 +49,8 @@ export function createBoardInput(serial, now = () => performance.now()) {
       message = JSON.parse(line);
       if (message?.type === 'device.status') {
         deviceStatusAt = now();
+        const { type, ...fields } = message;
+        diagnostic = { ...diagnostic, ...fields };
         return;
       }
       validateSample(message);
@@ -92,12 +96,12 @@ export function createBoardInput(serial, now = () => performance.now()) {
       return { pitch: tilt.pitch - (level?.pitch ?? 0), roll: tilt.roll - (level?.roll ?? 0) };
     },
 
-    /** What to tell the player: `link` for the connection, `calibration` for the last attempt. */
+    /** What to tell the player: `link` for the connection, `calibration` for the last attempt, `diagnostic` from the board's last status line. */
     status() {
-      if (link !== 'open') return { link, calibration };
-      if (isLive()) return { link: 'live', calibration };
-      if (!tilt && now() - openedAt < FIRST_SAMPLE_MS) return { link: 'waiting', calibration };
-      return { link: deviceStatusAt > tiltAt ? 'sensor' : 'silent', calibration };
+      if (link !== 'open') return { link, calibration, diagnostic };
+      if (isLive()) return { link: 'live', calibration, diagnostic };
+      if (!tilt && now() - openedAt < FIRST_SAMPLE_MS) return { link: 'waiting', calibration, diagnostic };
+      return { link: deviceStatusAt > tiltAt ? 'sensor' : 'silent', calibration, diagnostic };
     },
 
     /** Opens the browser's port picker, so it must be called from a click or key press. */

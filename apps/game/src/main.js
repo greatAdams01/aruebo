@@ -182,8 +182,8 @@ const showTilt = tilt => document.querySelectorAll('.tilt-pad').forEach(pad => {
 });
 
 function updateController(tilt) {
-  const { link, calibration } = board.status();
-  const { connected, needsAction, short, detail } = describeController({ link, calibration });
+  const { link, calibration, diagnostic } = board.status();
+  const { connected, needsAction, short, detail } = describeController({ link, calibration, diagnostic });
   const source = connected ? 'Tilt controller' : 'Keyboard', says = connected && keyboard.isHeld() ? 'Keyboard steering' : short;
   setText('source', source);
   setText('source-status', says);
