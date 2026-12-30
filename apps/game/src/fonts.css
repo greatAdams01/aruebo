@@ -1,0 +1,4 @@
+/* The letters the game uses, 35 KB instead of 191. For any other letter in a name the browser gets the whole Manrope of tokens.css. */
+@font-face { font-family: 'Manrope Latin'; src: url('./fonts/Manrope-latin.woff2') format('woff2'); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Roboto Mono Latin'; src: url('./fonts/RobotoMono-latin-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+:root { --ti-font-sans: 'Manrope Latin', Manrope, Arial, sans-serif; --ti-font-mono: 'Roboto Mono Latin', ui-monospace, monospace; }

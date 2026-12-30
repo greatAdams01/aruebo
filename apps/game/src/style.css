@@ -1,0 +1,689 @@
+@import './tokens.css';
+@import './fonts.css';
+
+:root {
+  --rule: #3a4247; --raised: #262d33; --gap: 16px; --glide: cubic-bezier(0.22, 1, 0.36, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ti-ink); }
+body { color: var(--ti-paper); font: 400 16px/1.5 var(--ti-font-sans); }
+:root:not(.phone, .desktop) body { visibility: hidden; } /* or the desktop version would show up on a phone first */
+canvas { display: block; }
+body > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+[data-screen="play"] > canvas { cursor: grab; }
+.looking > canvas { cursor: grabbing !important; }
+h1, h2, h3, h4, p, ul, dl, dd { margin: 0; }
+h2 { font-size: 36px; font-weight: 800; line-height: 1.1; }
+h3 { font-size: 20px; font-weight: 800; line-height: 1.2; }
+h4 { font-size: 16px; font-weight: 600; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+
+.wordmark { display: block; width: 100%; height: auto; }
+.label { font: 400 12px/1.4 var(--ti-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ti-line); }
+.credit { font-size: 12px; color: var(--ti-line); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The cut corner comes from the T of the wordmark. */
+.panel, button { border-radius: 8px; border-bottom-right-radius: var(--cut); corner-bottom-right-shape: bevel; }
+.panel { --cut: 16px; background: var(--ti-ink); }
+
+button {
+  --cut: 10px; cursor: pointer; padding: 8px 16px; font: inherit; font-weight: 600; text-align: left;
+  color: inherit; background: none; border: 0; box-shadow: inset 0 0 0 1.5px var(--ti-line);
+}
+button:hover { background: var(--raised); }
+button.primary { color: var(--ti-ink); background: var(--ti-yellow); box-shadow: none; }
+button.primary:hover { background: #ffd74a; }
+button:disabled { cursor: default; opacity: 0.55; }
+:focus-visible { outline: 3px solid var(--ti-paper); outline-offset: 3px; }
+kbd {
+  display: inline-block; min-width: 24px; padding: 0 6px; text-align: center; font: 400 12px/22px var(--ti-font-mono);
+  color: var(--ti-paper); background: var(--raised); border-radius: 4px; box-shadow: inset 0 0 0 1px #7b8386;
+}
+button kbd { margin-left: 8px; }
+button.primary kbd { color: var(--ti-ink); background: none; box-shadow: inset 0 0 0 1px var(--ti-ink); }
+
+.tilt-pad {
+  --reach: 40%; position: relative; flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #7b8386;
+  background: linear-gradient(#4a5359, #4a5359) center / 23% 23% no-repeat, var(--raised);
+}
+.tilt-pad i {
+  position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--ti-yellow);
+  left: calc(50% + var(--roll, 0) * var(--reach)); top: calc(50% - var(--pitch, 0) * var(--reach));
+}
+
+/* ---------------------------------------------------------------- start screen and pause menu */
+.slab { position: absolute; inset: 0 auto 0 0; display: flex; flex-direction: column; isolation: isolate; }
+.slab::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--ti-ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--slab-cut)), calc(100% - var(--slab-cut)) 100%, 0 100%);
+}
+
+#start {
+  --slab-cut: 220px; justify-content: center; width: clamp(480px, 46vw, 680px); padding: calc(14vh + 32px) 96px 72px 64px;
+  transition: translate 0.6s cubic-bezier(0.5, 0, 0.8, 0.4), visibility 0.6s, opacity 0.2s;
+}
+#start::after {
+  content: ''; position: absolute; inset: 0 0 auto; height: 14vh; z-index: -1;
+  background: url('./carapace.svg') center 62% / cover no-repeat;
+  mask: linear-gradient(#000 40%, transparent);
+}
+[data-screen="play"] #start { translate: -100% 0; visibility: hidden; }
+body:has(#menu[open]) #start { visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; }
+#start h1 { max-width: 480px; }
+#early { margin-top: 24px; color: var(--ti-yellow); }
+#tagline { margin: 8px 0 40px; font-size: 20px; }
+#play { --cut: 20px; display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 360px; padding: 16px 24px; font-size: 28px; font-weight: 800; line-height: 1.3; }
+#options { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+#start-board { min-height: 48px; max-width: 360px; margin-top: 16px; }
+#start .credit { position: absolute; left: 64px; bottom: 24px; width: 240px; }
+#error { max-width: 360px; font-size: 18px; }
+
+#rotate, :root:not(.phone) :is(#steering, #joystick, #phone-level, #level-tip, #menu-level, #menu-steering) { display: none; }
+
+/* ---------------------------------------------------------------- account */
+.account-button { display: flex; align-items: center; gap: 10px; max-width: 220px; min-height: 44px; }
+.account-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-button.signed-in::before {
+  content: attr(data-initial); flex: none; width: 28px; border-radius: 50%; text-align: center; font: 800 14px/28px var(--ti-font-sans);
+  color: var(--ti-ink); background: var(--ti-yellow);
+}
+#corner { position: absolute; top: var(--gap); right: var(--gap); display: flex; gap: 8px; }
+#corner button { background: var(--ti-ink); box-shadow: none; }
+#corner button:hover { background: var(--raised); }
+:is([data-screen="play"], body:has(dialog[open])) #corner { display: none; }
+#menu-player { flex: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+#menu-leaderboard { min-height: 44px; }
+
+#account { width: min(560px, 100% - 32px); max-height: calc(100% - 32px); margin: auto; background: none; overflow-y: auto; }
+#account::backdrop { background: rgb(24 29 34 / 0.7); }
+#account .panel { --cut: 24px; position: relative; padding: 32px; box-shadow: inset 0 0 0 1px var(--rule); }
+#account h2 { overflow-wrap: anywhere; outline: 0; }
+#account p { font-size: 14px; }
+#account :is(#signed-out, #signed-in) { margin-top: 16px; }
+#account-message { color: var(--ti-yellow); }
+#account-message:not(:empty) { margin-top: 12px; font-size: 16px; }
+/* The link follows the last word. Its padding makes it easier to hit and moves nothing. None above it, or it would take taps from the sentence. */
+.agree { position: relative; padding-left: 38px; }
+.agree input { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: 0; accent-color: var(--ti-yellow); }
+.agree :is(input, label) { cursor: pointer; }
+.agree a { padding: 0 8px 12px 0; font-weight: 600; color: var(--ti-yellow); white-space: nowrap; }
+#providers { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+#providers button { flex: 1 0 200px; }
+:is(#providers, #join-choices) button { display: flex; justify-content: center; align-items: center; gap: 12px; color: #1f1f1f; background: var(--ti-white); box-shadow: none; }
+:is(#providers, #join-choices) button:enabled:hover { background: #ececec; }
+#sign-in-note:not(:empty) { margin-top: 8px; }
+#account-actions, #delete-question { margin: 16px 0; }
+#account-actions, #delete-question div { display: flex; flex-wrap: wrap; gap: 12px; }
+#delete-question p { margin: 8px 0 16px; }
+#account button { min-height: 44px; }
+#close-account { margin-top: 16px; }
+
+#player { width: min(480px, 100% - 32px); max-height: calc(100% - 32px); margin: auto; background: none; overflow-y: auto; }
+#player::backdrop { background: rgb(24 29 34 / 0.7); }
+#player .panel { --cut: 24px; position: relative; padding: 32px; box-shadow: inset 0 0 0 1px var(--rule); }
+#player h2 { padding-right: 88px; font-size: 28px; outline: 0; }
+#player p { font-size: 14px; }
+#player-message:not(:empty) { margin-top: 12px; color: var(--ti-yellow); }
+/* 16px at least, or iPhones zoom in. Safari lets nobody type where nothing can be selected, as on the rest of the phone version. */
+#username {
+  display: block; width: 100%; min-height: 48px; margin: 20px 0 12px; padding: 8px 14px; font: 600 18px/1.4 var(--ti-font-sans); color: var(--ti-ink); background: var(--ti-paper);
+  border: 0; border-radius: 8px; user-select: text; -webkit-user-select: text;
+}
+#username::placeholder { color: #6a7074; }
+#player .agree { margin-top: 20px; }
+#player-actions, #forget-question div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+#player button { min-height: 44px; }
+#player-start { flex: 1 0 100%; padding-block: 12px; font-size: 20px; font-weight: 800; text-align: center; }
+#forget-question { margin-top: 20px; }
+/* Three of a kind: none of the ways to join stands out. */
+#join-choices { display: grid; gap: 12px; margin-top: 20px; }
+#join-note:not(:empty) { margin-top: 8px; }
+#forget-question p { margin-top: 8px; }
+#close-player { position: absolute; top: 26px; right: 32px; }
+
+/* ---------------------------------------------------------------- profile and leaderboard */
+:is(#profile, #leaderboard) { width: min(560px, 100% - 32px); max-height: min(640px, 100% - 32px); margin: auto; background: none; overflow: hidden; }
+:is(#profile, #leaderboard)[open] { display: flex; }
+:is(#profile, #leaderboard)::backdrop { background: rgb(24 29 34 / 0.7); }
+:is(#profile, #leaderboard) .panel { --cut: 24px; position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 32px; box-shadow: inset 0 0 0 1px var(--rule); }
+:is(#profile, #leaderboard) h2 { flex: none; padding-right: 100px; font-size: 28px; line-height: 44px; outline: 0; }
+:is(#profile, #leaderboard) button { min-height: 44px; }
+:is(#close-profile, #close-leaderboard) { position: absolute; top: 32px; right: 32px; }
+:is(#profile-reached, #leaderboard-list) { min-height: 0; overflow-y: auto; scrollbar-color: #7b8386 transparent; }
+
+#profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#profile-name::before { content: attr(data-initial); display: inline-block; width: 40px; margin-right: 12px; border-radius: 50%; text-align: center; font-size: 20px; line-height: 40px; color: var(--ti-ink); background: var(--ti-yellow); }
+#profile dl { display: flex; gap: 40px; }
+#profile dl div { display: flex; flex-direction: column-reverse; }
+#profile dd { font-size: 26px; font-weight: 800; line-height: 1.2; color: var(--ti-yellow); }
+#profile-reached { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#profile-reached li { padding: 3px 12px; border-radius: 4px; font-size: 14px; font-weight: 600; background: var(--raised); }
+.badges { flex: none; display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.badge { --cut: 12px; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: 13px; line-height: 1.25; text-align: center; }
+.badge svg {
+  width: 48px; height: 48px; margin-bottom: 6px; padding: 9px; border-radius: 8px; border-bottom-right-radius: var(--cut); corner-bottom-right-shape: bevel;
+  fill: none; stroke: var(--ti-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; background: var(--ti-yellow);
+}
+.badge strong { font-weight: 800; }
+.badge span { font-size: 12px; color: var(--ti-line); }
+.badge.locked svg { stroke: #7b8386; background: var(--raised); }
+.badge.locked strong { font-weight: 600; }
+#profile-actions { flex: none; display: flex; flex-wrap: wrap; gap: 12px; }
+
+#leaderboard-message:empty { display: none; }
+#leaderboard table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+#leaderboard th { position: sticky; top: 0; padding: 0 8px 6px; font-weight: 400; text-align: left; background: var(--ti-ink); }
+#leaderboard td { padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+#leaderboard :is(th, td):first-child { width: 48px; }
+#leaderboard :is(th, td):nth-child(n + 3) { width: 104px; text-align: right; }
+#leaderboard td:nth-child(2) { font-weight: 600; text-align: left; }
+#leaderboard .you td { color: var(--ti-ink); background: var(--ti-yellow); }
+#leaderboard-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#leaderboard-note { color: var(--ti-yellow); }
+
+#share-card { width: min(640px, 100% - 32px); max-height: calc(100% - 16px); margin: auto; background: none; overflow: hidden auto; }
+#share-card::backdrop { background: rgb(24 29 34 / 0.7); }
+#share-card .panel {
+  --cut: 24px; display: grid; grid-template: auto auto auto 1fr auto / minmax(0, 1fr) 220px; gap: 10px 20px;
+  padding: 20px; box-shadow: inset 0 0 0 1px var(--rule);
+}
+#share-card h2 { grid-column: 2; font-size: 28px; outline: 0; }
+#share-card img { grid-area: 1 / 1 / -1; align-self: center; width: 100%; height: auto; max-height: calc(100dvh - 56px); object-fit: contain; }
+#share-card .button, #share-card button { grid-column: 2; display: flex; justify-content: center; align-items: center; min-height: 44px; }
+#share-card .button {
+  border-radius: 8px; border-bottom-right-radius: 10px; corner-bottom-right-shape: bevel;
+  font-weight: 600; text-decoration: none; box-shadow: inset 0 0 0 1.5px var(--ti-line);
+}
+#share-card .button.primary { color: var(--ti-ink); background: var(--ti-yellow); box-shadow: none; }
+#share-card p { grid-column: 2; font-size: 14px; }
+#share-card button { align-self: end; }
+
+dialog { max-width: none; max-height: none; padding: 0; border: 0; color: inherit; }
+/* ---------------------------------------------------------------- pause menu and controls */
+/* Fixed, so it stays in place while it fades out and is no longer modal. */
+#menu, #menu::backdrop { opacity: 0; transition: opacity 0.18s, overlay 0.18s allow-discrete, display 0.18s allow-discrete; }
+#menu { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; overflow: hidden; background: none; pointer-events: none; }
+#menu[open], #menu[open]::backdrop { opacity: 1; transition-duration: 0.28s; }
+#menu[open] { pointer-events: auto; }
+@starting-style { #menu[open], #menu[open]::backdrop { opacity: 0; } }
+#menu::backdrop { background: linear-gradient(90deg, rgb(24 29 34 / 0.82), rgb(24 29 34 / 0.4)); }
+
+#menu[open] .slab { animation: slab-in 0.45s var(--glide) backwards; }
+#menu[open] :is(.wordmark, h2, #menu-items, #sheets > *) { animation: rise-in 0.5s var(--glide) backwards; }
+#menu[open] h2 { animation-delay: 0.05s; }
+#menu[open] :is(#menu-items, #board) { animation-delay: 0.1s; }
+#menu[open] #keys { animation-delay: 0.16s; }
+@keyframes slab-in { from { translate: -56px 0; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 16px; } }
+
+#menu .slab { --slab-cut: 120px; width: 400px; padding: 48px 48px 24px; }
+#menu .wordmark { width: 200px; }
+#menu h2 { margin: 64px 0 24px; }
+#menu h2::after { content: ''; display: block; width: 48px; height: 4px; margin-top: 16px; background: var(--ti-yellow); }
+
+/* One yellow light glides to the item under the mouse or the keys; main.js says where it is. */
+#menu-items { position: relative; display: grid; gap: 8px; margin: 0 -16px; }
+#menu-items::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: var(--light-height, 0); translate: 0 var(--light-top, 0);
+  background: var(--ti-yellow); border-radius: 8px; border-bottom-right-radius: 16px; corner-bottom-right-shape: bevel; opacity: 0;
+}
+#menu-items.lit::before { opacity: 1; transition: translate 0.28s var(--glide), height 0.28s var(--glide), opacity 0.18s, scale 0.12s; }
+#menu-items:has(button:active)::before { scale: 0.97; }
+#menu-items button {
+  position: relative; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px;
+  font-size: 24px; font-weight: 800; line-height: 1.3; background: none; box-shadow: none;
+  transition: color 0.18s, padding 0.28s var(--glide), scale 0.12s;
+}
+#menu-items button:focus { padding-inline: 24px 12px; color: var(--ti-ink); outline: 0; }
+#menu-items button:active { scale: 0.97; }
+#menu-items kbd { transition: color 0.18s, background-color 0.18s, box-shadow 0.18s; }
+#menu-items button:focus kbd { color: var(--ti-ink); background: transparent; box-shadow: inset 0 0 0 1px var(--ti-ink); }
+#menu-foot { max-width: 240px; margin-top: auto; padding-top: 16px; }
+#menu[data-from="start"] .in-play { display: none; }
+
+#sheets {
+  position: absolute; inset: 0 0 0 400px; display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 320px);
+  gap: 24px; place-content: safe center; padding: 32px; overflow-y: auto;
+}
+#sheets .panel { --cut: 24px; padding: 32px; }
+#sheets h3::before { content: ''; display: inline-block; width: 4px; height: 16px; margin-right: 12px; background: var(--ti-yellow); }
+#sheets p, #sheets ul { font-size: 14px; }
+#sheets #board-status { min-height: 48px; margin: 12px 0 16px; font-size: 16px; }
+#board-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+#board-actions button { padding: 12px 20px; line-height: 24px; transition: translate 0.2s var(--glide), scale 0.12s, background-color 0.2s, box-shadow 0.2s, opacity 0.2s; }
+#board-actions button:enabled:hover { translate: 0 -2px; }
+#board-actions button:not(.primary):enabled:hover { box-shadow: inset 0 0 0 1.5px var(--ti-paper); }
+#board-actions button:enabled:active { translate: 0; scale: 0.96; }
+#tilt { display: flex; align-items: center; gap: 32px; margin: 24px 0; padding: 24px 0; border-block: 1px solid var(--rule); }
+#tilt .tilt-pad { width: 112px; height: 112px; border-radius: 12px; }
+#tilt .tilt-pad i { width: 18px; height: 18px; margin: -9px; box-shadow: 0 0 0 4px rgb(255 201 7 / 0.25); transition: left 0.12s linear, top 0.12s linear; }
+#tilt dl { flex: 1; }
+#tilt dd { font: 400 28px/1.3 var(--ti-font-mono); }
+#sheets dl div { display: flex; justify-content: space-between; align-items: baseline; }
+#board h4 { margin-bottom: 8px; }
+#board ul { margin: 8px 0; padding-left: 18px; }
+#keys dl { margin-top: 16px; }
+#keys dl div { margin: 0 -12px; padding: 9px 12px; border-radius: 6px; transition: background-color 0.3s; }
+#keys kbd { min-width: 28px; line-height: 26px; transition: translate 0.15s, scale 0.15s, color 0.15s, background-color 0.15s; }
+#keys dl div:has(.down) { background: var(--raised); transition-duration: 0.05s; }
+#keys kbd.down { color: var(--ti-ink); background: var(--ti-yellow); translate: 0 2px; scale: 0.94; transition-duration: 0.05s; }
+
+/* ---------------------------------------------------------------- while playing */
+#hud { transition: opacity 0.5s 0.5s, visibility 0.5s; }
+[data-screen="start"] #hud, body:has(dialog[open]) #hud { opacity: 0; visibility: hidden; transition: none; }
+#hud > * { position: absolute; }
+/* What only shows something lets a drag through to the picture, also after it has faded. */
+#hud { user-select: none; -webkit-user-select: none; pointer-events: none; }
+#hud :is(button, #joystick) { pointer-events: auto; }
+
+#hud .panel { --cut: 10px; }
+.panel { transition: opacity 0.6s; }
+.panel.faded { opacity: 0; }
+/* A layer of their own from the start. Safari on iOS 26 draws panels that lie close together into one, and left a faded one in it. */
+:is(#whereabouts, #controller-status, #hint, #arrival, #unlocked) { will-change: opacity; }
+
+#navigation { top: var(--gap); left: var(--gap); display: grid; justify-items: start; gap: 6px; max-width: 300px; }
+#open-map { display: flex; align-items: center; gap: 12px; min-width: 220px; padding: 6px 12px; line-height: 1.25; box-shadow: none; }
+#open-map > span:first-child { flex: 1; }
+#open-map strong { display: block; font-size: 16px; font-weight: 800; }
+#open-map kbd { margin: 0; }
+#distance { font: 400 18px/1.2 var(--ti-font-mono); color: var(--ti-yellow); white-space: nowrap; }
+#open-map.arrived { color: var(--ti-ink); background: var(--ti-yellow); }
+#open-map.arrived .label { color: inherit; }
+#open-map.arrived kbd { color: inherit; background: none; box-shadow: inset 0 0 0 1px var(--ti-ink); }
+#whereabouts { padding: 6px 12px; line-height: 1.3; }
+#creek { display: block; font-size: 16px; font-weight: 800; }
+#place { font-size: 13px; color: var(--ti-line); }
+
+#controller { top: var(--gap); right: var(--gap); display: flex; align-items: flex-start; gap: 6px; }
+#controller-status { display: flex; align-items: center; padding: 6px; }
+#controller-status .tilt-pad { width: 32px; height: 32px; }
+#controller-status .tilt-pad i { width: 8px; height: 8px; margin: -4px; }
+#controller-status p { max-width: 190px; overflow: hidden; white-space: nowrap; line-height: 1.25; transition: opacity 0.4s, max-width 0.3s 0.4s, margin 0.3s 0.4s; }
+#controller-status .tilt-pad + p { margin: 0 6px 0 8px; }
+#controller-status.faded { opacity: 1; }
+#controller-status.faded p { max-width: 0; margin-inline: 0; opacity: 0; }
+/* The keys need no tilt indicator, and with its words gone nothing is left to show. */
+#controller-status.keyboard .tilt-pad { display: none; }
+#controller-status.keyboard p { margin: 0 6px; }
+#controller-status.keyboard.faded { opacity: 0; }
+#source { display: block; font-size: 14px; font-weight: 600; }
+#source-status { display: block; font-size: 13px; color: var(--ti-line); }
+#source-status.needs-action { color: var(--ti-yellow); }
+#hud-buttons { display: flex; gap: 6px; }
+#hud-buttons button { min-height: 32px; padding: 4px 12px; font-size: 14px; white-space: nowrap; box-shadow: none; }
+#hud-buttons button:hover { background: var(--raised); }
+#mute.muted { color: var(--ti-yellow); box-shadow: inset 0 0 0 1.5px var(--ti-yellow); }
+
+#speedometer { right: var(--gap); bottom: var(--gap); width: 128px; padding: 6px 12px 10px; }
+#speedometer p { display: flex; align-items: baseline; justify-content: space-between; font: 400 13px/1 var(--ti-font-mono); color: var(--ti-line); }
+#speed { font: 800 32px/1.15 var(--ti-font-sans); font-variant-numeric: tabular-nums; color: var(--ti-paper); }
+#speed-bar { height: 4px; margin-top: 4px; background: var(--raised); }
+#speed-bar i { display: block; height: 100%; background: var(--ti-yellow); transform-origin: left; }
+
+#mini-map { left: var(--gap); bottom: var(--gap); width: 176px; padding: 0; border-radius: 50%; corner-shape: round; background: var(--ti-ink); box-shadow: none; }
+#mini-map:hover { box-shadow: 0 0 0 3px var(--ti-yellow); }
+#mini-map-canvas { width: 100%; aspect-ratio: 1; }
+
+/* The way is behind: turn to this side. The chevrons are the ones on the water. */
+#turn { top: 42%; display: flex; gap: 2px; padding: 14px 12px; opacity: 0; transition: opacity 0.25s; }
+#turn[data-side="left"] { left: var(--gap); rotate: 180deg; }
+#turn[data-side="right"] { right: var(--gap); }
+#turn.shown { opacity: 1; }
+#turn i { width: 18px; height: 32px; background: var(--ti-yellow); clip-path: polygon(0 0, 45% 0, 100% 50%, 45% 100%, 0 100%, 55% 50%); animation: flow 1.2s infinite; }
+#turn i + i { animation-delay: 0.25s; }
+@keyframes flow { 50% { opacity: 0.5; } }
+
+#hint { bottom: var(--gap); left: 50%; translate: -50% 0; padding: 8px 14px; font-size: 14px; white-space: nowrap; transition: opacity 0.6s, visibility 0.6s; }
+#hint.done { opacity: 0; visibility: hidden; }
+
+/* A boat is close enough to step into. Beside the player's own. */
+#switch {
+  bottom: calc(var(--gap) + 60px); left: calc(50% + 150px); display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px;
+  line-height: 1.2; white-space: nowrap; box-shadow: inset 0 0 0 2px var(--ti-yellow); opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s;
+}
+#switch:hover { background: var(--raised); }
+#switch.shown { opacity: 1; visibility: inherit; }
+#switch i { --stripe: #f2ebdd; width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(var(--hull) 56%, var(--stripe) 56% 82%, var(--hull) 82%); box-shadow: 0 0 0 2px var(--ti-paper); }
+/* As in boats.js. */
+#switch[data-boat="white"] i { --hull: #f2ebdd; --stripe: #ffc907; }
+#switch[data-boat="red"] i { --hull: #b8432f; }
+#switch[data-boat="green"] i { --hull: #3f7d5c; --stripe: #ffc907; }
+#switch[data-boat="blue"] i { --hull: #2f6f8f; }
+#switch strong { display: block; font-weight: 800; }
+#switch-speed { font: 400 13px/1.2 var(--ti-font-mono); color: var(--ti-yellow); }
+#switch kbd { margin: 0; }
+
+/* After an arrival or achievement. The hint moves up if both show. */
+#share { bottom: var(--gap); left: 50%; translate: -50% 0; min-width: 112px; min-height: 44px; text-align: center; }
+#hud:has(#share:not([hidden])) #hint { margin-bottom: 52px; }
+
+/* On arrival and for achievements, one at a time in the same place. They never take a tap away from the game. */
+#hud :is(#arrival, #unlocked) { --cut: 28px; top: 88px; left: 50%; translate: -50% 0; width: max-content; min-width: 420px; max-width: calc(100% - 2 * var(--gap)); padding: 24px 32px; text-align: center; pointer-events: none; }
+:is(#arrival, #unlocked):not(.faded) { transition-duration: 0.12s; animation: arrive 0.55s var(--glide); }
+@keyframes arrive { from { scale: 0.7; } 45% { scale: 1.05; } }
+#arrival-new, #unlocked p { width: max-content; margin: 0 auto 10px; padding: 3px 12px; border-radius: 4px; font-size: 14px; font-weight: 800; color: var(--ti-ink); background: var(--ti-yellow); }
+#arrival-title { display: block; font-size: 40px; font-weight: 800; line-height: 1.1; }
+#arrival dl { display: flex; justify-content: center; gap: 32px; margin-top: 16px; }
+#arrival div { display: flex; flex-direction: column-reverse; }
+#arrival dd { font-size: 26px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--ti-yellow); }
+#unlocked .badges { justify-content: center; gap: 24px; margin-top: 16px; }
+#unlocked .badge { flex: 0 1 auto; font-size: 20px; }
+#unlocked .badge svg { width: 72px; height: 72px; padding: 14px; }
+
+/* ---------------------------------------------------------------- full map */
+/* Land and water are on the canvas behind the dialog, where the game is drawn otherwise. See overview.js. */
+#map { width: 100%; height: 100%; overflow: hidden; background: none; user-select: none; -webkit-user-select: none; }
+#map::backdrop { background: none; }
+#chart { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+/* Between the panels the map takes the drags. */
+#map-bar { position: absolute; top: var(--gap); left: var(--gap); right: var(--gap); display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+#map-bar > * { pointer-events: auto; }
+#map button:not(.primary, #places *) { background: var(--ti-ink); }
+#map button:not(.primary, #places *):hover { background: var(--raised); }
+#map :is(#map-bar, #map-tools) > button { min-height: 48px; white-space: nowrap; }
+/* The map is about as dark as the panels. */
+#map :is(#map-bar, #map-tools) > button:not(.primary), #trip, #places { box-shadow: inset 0 0 0 1px #7b8386; }
+#trip { --cut: 10px; display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 48px; padding: 4px 6px 4px 14px; }
+#trip p { min-width: 0; line-height: 1.25; }
+#trip :is(strong, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#trip strong { font-weight: 800; }
+#trip span { font-size: 13px; color: var(--ti-line); }
+#trip:has(#stop:not([hidden])) span { font: 400 13px/1.3 var(--ti-font-mono); color: var(--ti-yellow); }
+#trip button { min-height: 40px; padding-block: 4px; }
+#close-map { flex: none; margin-left: auto; }
+#map-tools { position: absolute; right: var(--gap); bottom: var(--gap); display: grid; justify-items: end; gap: 6px; }
+#map-tools [aria-label] { width: 48px; padding: 0; font-size: 24px; line-height: 1; text-align: center; }
+#map > .credit { position: absolute; left: 0; bottom: 0; max-width: calc(100% - 140px); padding: 4px 10px; background: rgb(24 29 34 / 0.85); }
+
+#places { --cut: 24px; position: absolute; top: var(--gap); left: var(--gap); bottom: var(--gap); display: flex; flex-direction: column; gap: 12px; width: 336px; padding: 24px; }
+#map:has(#places:not([hidden])) > .credit { left: calc(336px + var(--gap)); max-width: calc(100% - 336px - 140px); }
+#places h2 { font-size: 28px; line-height: 44px; }
+#places > p { font-size: 14px; color: var(--ti-line); }
+#close-places { position: absolute; top: 24px; right: 24px; min-height: 44px; }
+#map h3 { margin: 20px 0 4px; font: 400 12px/1.4 var(--ti-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ti-line); }
+#place-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0 8px; scrollbar-color: #7b8386 transparent; }
+#place-list h3:first-child { margin-top: 0; }
+#place-list ul { padding: 0; list-style: none; }
+#place-list button { --cut: 8px; width: 100%; padding: 4px 8px; border-radius: 4px; border-bottom-right-radius: var(--cut); box-shadow: none; }
+#place-list button.hovered { background: var(--raised); }
+#place-list button:focus-visible { outline-offset: -3px; }
+#place-list button.discovered { color: #ff8a1f; }
+#place-list button.discovered::after { content: '✓' / ''; float: right; font-weight: 800; }
+#place-list button[aria-pressed="true"] { color: var(--ti-ink); background: var(--ti-yellow); }
+#place-list button.discovered[aria-pressed="true"] { background: #ff8a1f; }
+
+@media (max-width: 1160px) {
+  #sheets { grid-template-columns: minmax(0, 480px); }
+}
+@media (max-width: 860px) {
+  :root { --gap: 12px; }
+  #start { width: 100%; padding: 32px 24px 72px; --slab-cut: 0px; }
+  #start::before { opacity: 0.86; }
+  #start .credit { left: 24px; }
+  #menu { overflow-y: auto; }
+  #menu .slab, #sheets { position: relative; inset: auto; width: 100%; }
+  #sheets { padding: 24px; }
+  #menu .slab { --slab-cut: 0px; gap: 16px; padding: 24px; }
+  #menu h2 { margin: 16px 0 0; }
+  #sheets .panel { padding: 24px; }
+  #mini-map { width: 136px; }
+  #switch { left: 50%; translate: -50% 0; }
+}
+@media (max-width: 700px) {
+  #controller { top: 128px; }
+  #hint { bottom: 164px; }
+}
+@media (max-height: 700px) {
+  #menu h2 { margin-top: 32px; }
+  #menu-items { gap: 4px; }
+  #menu-items button { padding-block: 8px; }
+}
+/* A laptop screen: the controls should fit without scrolling. */
+@media (min-width: 861px) and (max-height: 780px) {
+  #sheets { padding: 16px; }
+  #sheets .panel { padding: 20px 24px; }
+  #sheets #board-status { min-height: 24px; margin: 8px 0 12px; }
+  #board-actions button { padding-block: 8px; }
+  #tilt { margin: 12px 0; padding: 12px 0; }
+  #tilt .tilt-pad { width: 80px; height: 80px; }
+  #tilt .tilt-pad i { width: 14px; height: 14px; margin: -7px; }
+  #keys dl { margin-top: 8px; }
+  #keys dl div { padding-block: 6px; }
+}
+
+/* ---------------------------------------------------------------- phones and tablets, in landscape */
+/* The bottom left is for the thumb, and the bottom right stays free. The insets keep clear of a notch and rounded corners. */
+.phone {
+  --gap: 10px; --left: max(12px, env(safe-area-inset-left)); --right: max(12px, env(safe-area-inset-right)); --bottom: max(10px, env(safe-area-inset-bottom));
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none;
+}
+.phone body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.phone :is(kbd, #options, #start-board, #controller-status, #sheets, #speed-label) { display: none; }
+.phone :is(button, .credit a) { touch-action: manipulation; }
+
+.phone #start { --slab-cut: 64px; justify-content: safe center; gap: 8px; width: calc(clamp(300px, 48vw, 460px) + var(--left)); padding: 12px 40px 12px calc(var(--left) + 12px); overflow-y: auto; touch-action: pan-y; }
+.phone #start::before { opacity: 1; }
+.phone #start::after { content: none; background: none; } /* or the pattern would still be downloaded */
+.phone #start h1 { width: min(100%, 260px); }
+.phone #early { margin-top: 4px; }
+.phone #tagline { margin: 0 0 4px; font-size: 16px; line-height: 1.35; }
+.phone #play { --cut: 16px; flex: none; max-width: 300px; min-height: 56px; padding: 8px 20px; font-size: 24px; }
+.phone #steering { display: flex; align-items: center; gap: 8px; }
+.phone #steering button { min-height: 44px; }
+.phone #steering button[aria-pressed="true"] { color: var(--ti-ink); background: var(--ti-paper); box-shadow: none; }
+.phone #start .credit { position: static; width: auto; }
+
+.phone #share { bottom: var(--bottom); }
+.phone #share-card { width: min(560px, 100% - 2 * var(--left)); touch-action: pan-y; overscroll-behavior: contain; }
+.phone #share-card .panel { padding: 12px 16px; gap: 8px 16px; }
+.phone #share-card h2 { font-size: 22px; }
+.phone #share-card img { max-height: calc(100dvh - 40px); }
+.phone #mini-map { top: var(--gap); bottom: auto; left: var(--left); width: 108px; }
+.phone #navigation { left: calc(var(--left) + 116px); max-width: 236px; }
+.phone #open-map { min-width: 0; min-height: 48px; }
+.phone #controller { top: var(--gap); right: var(--right); }
+.phone #hud-buttons button { min-width: 64px; min-height: 48px; font-size: 16px; text-align: center; }
+.phone #speedometer { top: calc(var(--gap) + 54px); right: var(--right); bottom: auto; width: 108px; padding: 4px 10px 8px; }
+.phone #speed { font-size: 24px; }
+/* Under the right thumb and clear of the badge, also beside Share, which often shows at a dock. */
+.phone #switch { top: calc(var(--gap) + 114px); right: var(--right); bottom: auto; left: auto; translate: none; }
+/* Whoever tilts has Reset tilt there, and no joystick on the left. */
+.phone [data-steering="tilt"] #switch { top: auto; right: auto; bottom: var(--bottom); left: var(--left); }
+.phone #hint { bottom: var(--bottom); max-width: min(360px, 100% - 2 * var(--left) - 280px); width: max-content; white-space: normal; text-align: center; text-wrap: balance; pointer-events: none; }
+
+/* It takes the place of the destination, which says the same, and leaves the boat in view. */
+.phone #hud :is(#arrival, #unlocked) { --cut: 20px; top: var(--gap); left: calc((100% + var(--left) - var(--right)) / 2); min-width: 0; max-width: calc(100% - 2 * (var(--right) + 146px)); padding: 10px 20px; }
+.phone :is(#arrival-new, #unlocked p) { margin-bottom: 6px; padding: 1px 10px; font-size: 13px; }
+.phone #arrival-title { font-size: 24px; }
+.phone #arrival dl { gap: 20px; margin-top: 6px; }
+.phone #arrival dd { font-size: 18px; }
+.phone #arrival .label { font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
+.phone #unlocked .badges { gap: 14px; margin-top: 8px; }
+.phone #unlocked .badge { font-size: 15px; }
+.phone #unlocked .badge svg { width: 44px; height: 44px; margin-bottom: 4px; padding: 8px; }
+.phone #navigation { transition: opacity 0.2s, visibility 0.2s; }
+.phone #hud:has(:is(#arrival, #unlocked):not(.faded)) #navigation { opacity: 0; visibility: hidden; }
+
+/* The touches count some way around the circle, but not at the very edge of the screen, where a swipe goes back. */
+.phone #joystick { left: calc(var(--left) + 8px); bottom: var(--bottom); padding: 28px 28px 14px 14px; touch-action: none; }
+#joystick div { position: relative; width: 128px; aspect-ratio: 1; border-radius: 50%; background: rgb(24 29 34 / 0.55); box-shadow: inset 0 0 0 2px var(--ti-line); }
+#joystick i {
+  --reach: 34%; position: absolute; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: var(--ti-paper);
+  left: calc(50% + var(--x, 0) * var(--reach)); top: calc(50% + var(--y, 0) * var(--reach));
+}
+#joystick.held i { background: var(--ti-yellow); }
+.phone #phone-level { top: calc(var(--gap) + 114px); right: var(--right); display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; corner-shape: round; box-shadow: none; }
+#phone-level svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+/* Beside the button, for a few seconds after tilt first starts. */
+#level-tip { top: calc(var(--gap) + 114px); right: calc(var(--right) + 56px); display: flex; align-items: center; max-width: 160px; min-height: 48px; margin: 0; padding: 6px 12px; font-size: 12px; line-height: 1.3; pointer-events: none; transition: opacity 0.6s; }
+[data-steering="tilt"] #joystick, [data-steering="joystick"] :is(#phone-level, #level-tip, #menu-level) { display: none; }
+.phone #turn[data-side="left"] { left: var(--left); }
+.phone #turn[data-side="right"] { right: var(--right); }
+
+.phone #menu .slab {
+  --slab-cut: 64px; position: absolute; inset: 0 auto 0 0; display: grid; grid-template: auto auto auto 1fr / 228px 220px; column-gap: 28px; align-items: start;
+  width: auto; padding: 20px 48px var(--bottom) calc(var(--left) + 12px); overflow-y: auto; touch-action: pan-y;
+}
+.phone #menu .wordmark { width: 148px; }
+.phone #menu h2 { margin: 24px 0 0; font-size: 28px; }
+.phone #menu h2::after { margin-top: 12px; }
+.phone #menu-items { grid-area: 1 / 2 / -1 / 3; align-self: safe center; gap: 4px; margin: 0; }
+.phone #menu-items button { min-height: 46px; padding-block: 6px; font-size: 20px; }
+.phone #menu-foot { grid-area: 4 / 1; align-self: end; margin: 0; padding: 8px 0 0; }
+
+.phone #menu-player { grid-area: 3 / 1; margin-top: 16px; }
+.phone #menu-account { max-width: 100%; }
+.phone #menu-account.signed-in + #menu-leaderboard { display: none; } /* no room, and it is behind the name */
+
+.phone #corner { right: var(--right); flex-direction: column; align-items: flex-end; gap: 6px; }
+.phone #corner button { min-height: 48px; }
+/* At the top, clear of the keyboard, with what to do beside what it says. */
+.phone #player { width: min(720px, 100% - 2 * var(--left)); max-height: calc(100% - 16px); margin-top: 8px; touch-action: pan-y; overscroll-behavior: contain; }
+.phone #player .panel { padding: 14px 20px 16px; }
+.phone #player h2 { font-size: 22px; line-height: 40px; }
+.phone #close-player { top: 12px; right: 20px; }
+.phone #player-form:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 10px; }
+.phone :is(#username, #player-actions), .phone #player .agree { margin-top: 0; }
+.phone #player-actions { align-content: start; }
+.phone #player.typing { margin-top: 0; }
+.phone #player.typing h2 { display: none; }
+.phone #player.typing .panel { padding-top: 2px; }
+.phone #player.typing #player-form { margin-top: 0; }
+.phone #player.typing #username { min-height: 40px; padding-block: 4px; margin-bottom: 14px; }
+.phone #player.typing #close-player { top: 4px; }
+.phone #player.typing #player-actions { padding-top: 54px; }
+.phone #account { width: min(800px, 100% - 2 * var(--left)); max-height: calc(100% - 16px); touch-action: pan-y; overscroll-behavior: contain; }
+.phone #account .panel { padding: 16px 20px; }
+.phone #account h2 { min-height: 40px; padding-right: 110px; font-size: 24px; }
+.phone #close-account { position: absolute; top: 12px; right: 20px; margin: 0; }
+.phone #account :is(#signed-out, #signed-in) { margin-top: 8px; }
+.phone :is(#account-message, #player-message):not(:empty) { margin-top: 0; font-size: 14px; }
+.phone :is(#account-actions, #delete-question) { margin: 10px 0; }
+.phone #providers button { min-height: 52px; }
+.phone #join { margin-top: 8px; }
+.phone #join-choices { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+.phone #join-choices button { min-height: 56px; gap: 8px; padding: 6px 8px; font-size: 15px; line-height: 1.25; }
+.phone :is(#profile, #leaderboard) { width: min(640px, 100% - 2 * var(--left)); max-height: calc(100% - 16px); }
+.phone :is(#profile, #leaderboard) .panel { gap: 10px; padding: 12px 20px; }
+.phone :is(#profile, #leaderboard) h2 { font-size: 22px; }
+.phone :is(#close-profile, #close-leaderboard) { top: 12px; right: 20px; }
+.phone :is(#profile-reached, #leaderboard-list) { touch-action: pan-y; overscroll-behavior: contain; }
+/* The numbers go beside the name, so everything fits without scrolling. */
+.phone #profile .panel { display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
+.phone #profile :is(ul, #profile-empty, #profile-actions) { grid-column: 1 / -1; }
+.phone #profile h2 { padding: 0; }
+.phone #profile dl { gap: 20px; margin-right: 92px; }
+.phone #profile dd { font-size: 18px; }
+.phone #profile dl .label { font-size: 11px; letter-spacing: 0; }
+.phone #profile-reached { gap: 4px; }
+.phone #profile-reached li { padding: 1px 8px; font-size: 12px; line-height: 20px; }
+.phone .badge { font-size: 12px; }
+.phone .badge span { font-size: 11px; }
+.phone .badge svg { width: 36px; height: 36px; margin-bottom: 3px; padding: 6px; }
+/* Six badges, the places or the line without them, and the buttons, on the shortest phones. */
+@media (max-height: 300px) {
+  .phone #profile .panel { gap: 6px; padding-block: 8px; }
+  .phone #profile .badges { gap: 2px; }
+  .phone #profile .badge { line-height: 1.15; }
+  .phone #profile .badge span { font-size: 10px; }
+  .phone #profile .badge svg { width: 28px; height: 28px; margin-bottom: 2px; padding: 4px; }
+}
+.phone #leaderboard td { padding-block: 4px; }
+
+#home-screen { width: min(720px, 100% - 2 * var(--left)); max-height: calc(100% - 16px); margin: auto; background: none; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+#home-screen::backdrop { background: rgb(24 29 34 / 0.7); }
+#home-screen .panel { --cut: 24px; display: grid; grid-template: auto 1fr / 1fr 1fr; gap: 12px 28px; padding: 16px 20px; font-size: 14px; line-height: 1.4; box-shadow: inset 0 0 0 1px var(--rule); }
+#home-screen h2 { font-size: 24px; outline: 0; }
+#home-screen :is(ol, div div) { grid-column: 2; }
+#home-screen section { display: grid; gap: 8px; align-content: start; }
+#home-screen ol { grid-row: 1; margin: 0; padding-left: 20px; font-size: 15px; font-weight: 600; }
+#home-screen li { padding: 2px 0; }
+#home-screen svg { width: 15px; height: 18px; margin: 0 2px; vertical-align: -2px; fill: none; stroke: var(--ti-yellow); stroke-width: 2; }
+#home-screen div div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; }
+#home-screen button { min-height: 44px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+.phone #map-bar { left: var(--left); right: var(--right); }
+/* Above the badge. Two fingers do what the zoom buttons do. */
+.phone #map-tools { right: var(--right); bottom: calc(var(--bottom) + 52px); }
+.phone #map-tools [aria-label] { display: none; }
+.phone #map > .credit { max-width: calc(100% - 230px); padding: 3px 8px 3px var(--left); }
+.phone #places { top: 0; left: 0; bottom: 0; gap: 8px; width: calc(280px + var(--left)); padding: 10px 12px var(--bottom) var(--left); border-radius: 0; }
+.phone #map:has(#places:not([hidden])) > .credit { left: calc(280px + var(--left)); max-width: calc(100% - 280px - var(--left) - 130px); padding-left: 8px; }
+.phone #map:has(#places:not([hidden])) > .credit span, .phone #places > p { display: none; }
+.phone #places h2 { font-size: 22px; }
+.phone #close-places { top: 10px; right: 12px; }
+.phone #place-list { touch-action: pan-y; overscroll-behavior: contain; }
+.phone #place-list button { min-height: 44px; padding: 8px; }
+
+@media (max-height: 470px) {
+  .phone [data-steering="tilt"] #turn[data-side="right"] { right: calc(var(--right) + 64px); } /* beside Reset tilt, not on it */
+  .phone [data-steering="tilt"] #hud:has(#level-tip:not(.faded)) #turn[data-side="right"] { right: calc(var(--right) + 232px); }
+}
+@media (max-width: 700px) {
+  .phone #hud :is(#arrival, #unlocked) { padding: 8px 12px; }
+  .phone #unlocked .badges { gap: 8px; }
+  .phone #unlocked .badge { font-size: 13px; }
+  .phone #arrival-title { font-size: 18px; }
+  .phone #arrival dl { gap: 12px; }
+  .phone #arrival dd { font-size: 15px; white-space: nowrap; }
+  .phone #arrival .label { font-size: 10px; letter-spacing: 0; }
+}
+@media (max-height: 270px) {
+  .phone [data-steering="tilt"] #hud:has(#level-tip:not(.faded)) #hint { visibility: hidden; } /* no room for both */
+}
+@media (max-height: 330px) {
+  .phone #start { gap: 6px; }
+  .phone #start h1 { width: 200px; }
+  .phone #early { margin-top: 0; }
+  .phone #tagline { font-size: 14px; }
+  .phone #play { min-height: 52px; }
+  .phone #menu .slab { padding-top: 14px; }
+  .phone #menu-player { margin-top: 10px; }
+  .phone #menu-items button { min-height: 42px; }
+  .phone #menu .wordmark { display: none; }
+  .phone #menu h2 { margin-top: 0; }
+  .phone #joystick { padding: 14px 24px 8px 14px; }
+  #joystick div { width: 108px; }
+  .phone #share-card h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .phone #share-card .panel { grid-template-rows: auto auto 1fr auto; }
+  .phone #share-card img { max-height: calc(100dvh - 48px); }
+}
+@media (max-height: 300px) {
+  .phone #menu .slab { padding-top: 8px; }
+  .phone #menu-items { gap: 2px; }
+}
+@media (max-height: 260px) {
+  .phone :is(#early, #tagline) { display: none; }
+  .phone #mini-map { width: 88px; }
+  .phone #navigation { left: calc(var(--left) + 96px); }
+  .phone #profile { max-height: calc(100% - 8px); }
+  .phone #profile .panel { gap: 6px; padding-block: 8px; }
+  .phone #close-profile { top: 8px; }
+  .phone #player .panel { padding-block: 6px 10px; }
+  .phone #close-player { top: 4px; }
+  .phone #player-form p { font-size: 13px; line-height: 1.35; }
+  .phone #player-form:not([hidden]) { margin-top: 4px; }
+}
+
+@media (orientation: portrait) {
+  .phone :is(#start, #hud, dialog), .phone dialog::backdrop { visibility: hidden !important; }
+  .phone #rotate {
+    position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 40px;
+    padding: 24px; text-align: center; background: var(--ti-ink);
+  }
+}
+#rotate .wordmark { width: 200px; }
+#rotate i { width: 56px; height: 96px; border: 3px solid var(--ti-paper); border-radius: 10px; border-bottom-right-radius: 22px; corner-bottom-right-shape: bevel; box-shadow: inset 0 -10px 0 -6px var(--ti-yellow); rotate: -90deg; animation: turn-sideways 2.8s var(--glide) infinite; }
+@keyframes turn-sideways { 0%, 15% { rotate: 0deg; } 55%, 100% { rotate: -90deg; } }
+#rotate strong { display: block; font-size: 24px; font-weight: 800; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop { transition: none !important; animation: none !important; }
+}
+@media (forced-colors: active) {
+  #menu-items button:focus { outline: 2px solid Highlight; }
+}

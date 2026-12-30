@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Aruebo",
+  "short_name": "Aruebo",
+  "description": "Navigate the waterways, explore the creeks, and discover the Niger Delta.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#181D22",
+  "theme_color": "#181D22",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@aruebo/game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aruebo, a browser boat game steered from an ESP32 tilt controller, a phone or the keyboard: early version.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "map": "node pipeline/fetch-osm.js && node pipeline/build-map.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@aruebo/telemetry": "0.1.0",
+    "better-auth": "^1.7.32",
+    "kysely": "^0.29.10",
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

@@ -1,0 +1,18 @@
+@import './tokens.css';
+@import './fonts.css';
+
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ti-ink); background: var(--ti-paper); font: 400 16px/1.5 var(--ti-font-sans); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+header { padding: 24px max(24px, 50% - 340px); background: var(--ti-ink); }
+header a { display: block; width: 180px; }
+img { display: block; width: 100%; height: auto; }
+main { max-width: 728px; margin: 0 auto; padding: 48px 24px 64px; }
+h1 { margin: 0; font-size: 36px; font-weight: 800; line-height: 1.1; }
+h2 { margin: 32px 0 8px; font-size: 20px; font-weight: 800; line-height: 1.2; }
+p, ul { margin: 0 0 12px; }
+ul { padding-left: 20px; }
+li { margin-bottom: 4px; }
+a { color: inherit; overflow-wrap: anywhere; }
+.date { margin: 8px 0 24px; font: 400 12px/1.4 var(--ti-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ti-muted); }
+.lead { font-size: 20px; }
+:focus-visible { outline: 3px solid var(--ti-ink); outline-offset: 3px; }

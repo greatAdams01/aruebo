@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#181D22" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Aruebo" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="description" content="A free 3D boat game in your browser. Sail from Port Harcourt to Okrika, discover places, switch boats and earn achievements." />
+<title>Aruebo: Explore the Niger Delta by boat</title>
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+<link rel="apple-touch-icon" href="./icons/icon-180.png" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./src/style.css" />
+</head>
+<body data-screen="start">
+
+<main id="start" class="slab">
+  <h1><img class="wordmark" src="./src/wordmark.svg" alt="Aruebo" width="727" height="154" /></h1>
+  <p id="early" class="label">Early version</p>
+  <p id="tagline">Navigate the waterways, explore the creeks, and discover the Niger Delta.</p>
+  <button id="play" class="primary" type="button" disabled><span id="play-label">Loading…</span> <kbd>Enter</kbd></button>
+  <p id="error" role="alert" hidden></p>
+  <div id="steering" role="group" aria-labelledby="steering-label">
+    <span id="steering-label">Steer by</span>
+    <button type="button" data-steering="joystick">Joystick</button>
+    <button type="button" data-steering="tilt">Tilt</button>
+  </div>
+  <div id="options">
+    <button id="start-connect" type="button">Connect board</button>
+    <button id="open-controls" type="button">Controls</button>
+  </div>
+  <p id="start-board" role="status"></p>
+  <p class="credit">Map data <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Changed for play, not for navigation. <a href="./privacy.html" target="_blank">Privacy</a></p>
+</main>
+
+<div id="corner">
+  <button id="start-player" class="account-button signed-in" type="button" title="Your places" hidden><span></span></button>
+  <button id="start-account" class="account-button" type="button" hidden><span></span></button>
+  <button id="start-leaderboard" type="button" hidden>Leaderboard</button>
+  <button id="open-home-screen" type="button" hidden>Full screen</button>
+</div>
+
+<div id="rotate" role="status">
+  <img class="wordmark" src="./src/wordmark.svg" alt="Aruebo" width="727" height="154" />
+  <i aria-hidden="true"></i>
+  <p><strong>Turn your phone sideways</strong> If the picture does not turn, switch off the phone's rotation lock.</p>
+  <button id="turn-screen" class="primary" type="button" hidden>Turn the picture</button>
+</div>
+
+<div id="hud">
+  <section id="navigation" aria-label="Navigation">
+    <button id="open-map" class="panel" type="button">
+      <span><span id="guide-label" class="label"></span> <strong id="destination"></strong></span>
+      <span id="distance"></span>
+      <kbd>M</kbd>
+    </button>
+    <p id="whereabouts" class="panel"><strong id="creek"></strong> <span id="place"></span></p>
+  </section>
+
+  <section id="controller" aria-label="Controller">
+    <div id="controller-status" class="panel">
+      <div class="tilt-pad" aria-hidden="true"><i></i></div>
+      <p><strong id="source"></strong> <span id="source-status"></span></p>
+    </div>
+    <div id="hud-buttons">
+      <button id="open-menu" class="panel" type="button">Menu <kbd>Esc</kbd></button>
+      <button id="mute" class="panel" type="button"><span id="mute-label">Mute</span></button>
+    </div>
+  </section>
+
+  <section id="speedometer" class="panel" aria-label="Speed">
+    <span id="speed-label" class="label"></span>
+    <p><strong id="speed"></strong> <span>m/s</span></p>
+    <div id="speed-bar" aria-hidden="true"><i></i></div>
+  </section>
+
+  <button id="mini-map" type="button" aria-label="Open the full map" title="Full map (M)">
+    <canvas id="mini-map-canvas" aria-hidden="true"></canvas>
+  </button>
+
+  <div id="turn" class="panel" aria-hidden="true"><i></i><i></i></div>
+
+  <div id="joystick" aria-hidden="true"><div><i></i></div></div>
+  <button id="phone-level" class="panel" type="button" aria-label="Reset tilt" title="Reset tilt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.7M4 3.5v5.2h5.2"/></svg></button>
+  <p id="level-tip" class="panel faded">Hold your phone comfortably, then tap</p>
+
+  <p id="hint" class="panel"></p>
+  <button id="switch" class="panel" type="button"><i aria-hidden="true"></i> <span><strong id="switch-name"></strong> <span id="switch-speed"></span></span> <kbd>E</kbd></button>
+  <button id="share" class="primary" type="button" hidden>Share</button>
+
+  <div id="arrival" class="panel faded" aria-hidden="true">
+    <p id="arrival-new">New place discovered</p>
+    <strong id="arrival-title"></strong>
+    <dl>
+      <div><dt class="label">Trip time</dt><dd id="arrival-time"></dd></div>
+      <div><dt class="label">Sailed</dt><dd id="arrival-sailed"></dd></div>
+      <div><dt class="label">Places visited</dt><dd id="arrival-places"></dd></div>
+    </dl>
+  </div>
+  <div id="unlocked" class="panel faded" aria-hidden="true">
+    <p>Achievement unlocked</p>
+    <ul id="unlocked-badges" class="badges"></ul>
+  </div>
+</div>
+<p id="announcement" class="unseen" role="status"></p>
+<p id="unlock-announcement" class="unseen" role="status"></p>
+
+<dialog id="menu" aria-labelledby="menu-title">
+  <div class="slab">
+    <img class="wordmark" src="./src/wordmark.svg" alt="Aruebo" width="727" height="154" />
+    <h2 id="menu-title"></h2>
+    <div id="menu-items">
+      <button id="resume" type="button"><span id="resume-label"></span> <kbd>Esc</kbd></button>
+      <button id="menu-map" class="in-play" type="button">Map <kbd>M</kbd></button>
+      <button id="menu-level" class="in-play" type="button">Reset tilt</button>
+      <button id="menu-steering" class="in-play" type="button"></button>
+      <button id="reset" class="in-play" type="button">Reset boat <kbd>R</kbd></button>
+      <button id="menu-mute" type="button"><span id="menu-mute-label">Mute</span></button>
+    </div>
+    <div id="menu-player">
+      <button id="menu-account" class="account-button" type="button" hidden><span></span></button>
+      <button id="menu-leaderboard" type="button" hidden>Leaderboard</button>
+    </div>
+    <div id="menu-foot">
+      <p class="credit">Map data <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Changed for play, not for navigation.</p>
+    </div>
+  </div>
+  <div id="sheets">
+    <section class="panel" id="board" aria-labelledby="board-title">
+      <h3 id="board-title">Tilt controller</h3>
+      <p id="board-status" role="status"></p>
+      <div id="board-actions">
+        <button id="connect" class="primary" type="button">Connect board</button>
+        <button id="calibrate" type="button">Calibrate <kbd>C</kbd></button>
+      </div>
+      <div id="tilt">
+        <div class="tilt-pad" aria-hidden="true"><i></i></div>
+        <dl>
+          <div><dt>Pitch</dt><dd id="pitch"></dd></div>
+          <div><dt>Roll</dt><dd id="roll"></dd></div>
+        </dl>
+      </div>
+      <h4>How it works</h4>
+      <p>A motion sensor on the ESP32 board feels which way gravity pulls. Ten times a second the board works out its tilt and sends it over USB.</p>
+      <ul>
+        <li>Front edge down goes forward, front edge up reverses.</li>
+        <li>Tip it right or left to turn.</li>
+        <li>The first 8° do nothing, so the boat can rest. 35° is full power.</li>
+      </ul>
+      <p>The front is the edge the sensor's X arrow points to. Calibrate makes the way you hold the board now count as level.</p>
+    </section>
+    <section class="panel" id="keys" aria-labelledby="keys-title">
+      <h3 id="keys-title">Keyboard</h3>
+      <dl>
+        <div><dt>Forward</dt><dd><kbd data-code="KeyW">W</kbd> <kbd data-code="ArrowUp">↑</kbd></dd></div>
+        <div><dt>Reverse</dt><dd><kbd data-code="KeyS">S</kbd> <kbd data-code="ArrowDown">↓</kbd></dd></div>
+        <div><dt>Turn left</dt><dd><kbd data-code="KeyA">A</kbd> <kbd data-code="ArrowLeft">←</kbd></dd></div>
+        <div><dt>Turn right</dt><dd><kbd data-code="KeyD">D</kbd> <kbd data-code="ArrowRight">→</kbd></dd></div>
+        <div><dt>Look around</dt><dd>drag the mouse</dd></div>
+        <div><dt>Switch boat</dt><dd><kbd data-code="KeyE">E</kbd></dd></div>
+        <div><dt>Map</dt><dd><kbd data-code="KeyM">M</kbd></dd></div>
+        <div><dt>Calibrate board</dt><dd><kbd data-code="KeyC">C</kbd></dd></div>
+        <div><dt>Reset boat</dt><dd><kbd data-code="KeyR">R</kbd></dd></div>
+        <div><dt>Pause</dt><dd><kbd data-code="Escape">Esc</kbd></dd></div>
+      </dl>
+    </section>
+  </div>
+</dialog>
+
+<dialog id="map" aria-label="Map">
+  <canvas id="chart" role="img" aria-label="Map of the creeks from Port Harcourt to Okrika. The same places are behind the Places button."></canvas>
+  <div id="map-bar">
+    <button id="open-places" type="button" aria-expanded="false" aria-controls="places">Places</button>
+    <div id="trip" class="panel">
+      <p><strong id="map-destination" role="status"></strong> <span id="map-distance"></span></p>
+      <button id="stop" type="button">Clear</button>
+    </div>
+    <button id="close-map" class="primary" type="button" autofocus>Back to the boat <kbd>M</kbd></button>
+  </div>
+  <div id="map-tools">
+    <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+    <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+    <button id="find-boat" type="button">Find me</button>
+  </div>
+  <p class="credit">Map data <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. <span>Changed for play, not for navigation.</span></p>
+  <aside id="places" class="panel" aria-labelledby="places-title" hidden>
+    <h2 id="places-title">Where to?</h2>
+    <button id="close-places" type="button">Close</button>
+    <p>Yellow chevrons on the water show the way.</p>
+    <div id="place-list">
+      <h3>Towns, villages and islands</h3>
+      <ul id="towns"></ul>
+      <h3>Neighbourhoods</h3>
+      <ul id="neighbourhoods"></ul>
+    </div>
+  </aside>
+</dialog>
+
+<dialog id="account" aria-labelledby="account-title">
+  <div class="panel">
+    <h2 id="account-title" tabindex="-1" autofocus></h2>
+    <p id="account-message" role="status"></p>
+    <div id="signed-out">
+      <p class="agree">
+        <input id="account-agrees" type="checkbox" />
+        <label for="account-agrees">I'm 13+ (under 18 with a parent's OK) and accept the privacy notice.</label>
+        <a href="./privacy.html" target="_blank">Privacy notice</a>
+      </p>
+      <div id="providers">
+        <button type="button" data-provider="google"><img src="./src/google.svg" alt="" width="20" height="20" /> Continue with Google</button>
+        <button type="button" data-provider="twitter"><img src="./src/x.svg" alt="" width="20" height="20" /> Continue with X</button>
+      </div>
+      <p id="sign-in-note"></p>
+    </div>
+    <div id="signed-in">
+      <p id="signed-in-with"></p>
+      <div id="account-actions">
+        <button id="sign-out" type="button">Sign out</button>
+        <button id="delete-account" type="button">Delete account</button>
+      </div>
+      <div id="delete-question" role="group" aria-labelledby="delete-title">
+        <h3 id="delete-title">Delete your account?</h3>
+        <p>This erases your names, email address and sign-ins right away. Your times and distances stay in our totals, without a name. It cannot be undone.</p>
+        <div>
+          <button id="delete-for-good" type="button">Delete for good</button>
+          <button id="keep-account" class="primary" type="button">Keep it</button>
+        </div>
+      </div>
+      <p><a href="./privacy.html" target="_blank">Privacy notice</a></p>
+    </div>
+    <button id="close-account" type="button"></button>
+  </div>
+</dialog>
+
+<dialog id="player" aria-labelledby="player-title">
+  <div class="panel">
+    <h2 id="player-title" tabindex="-1"></h2>
+    <p id="player-message" role="status"></p>
+    <div id="join">
+      <p class="agree">
+        <input id="join-agrees" type="checkbox" />
+        <label for="join-agrees">I'm 13+ (under 18 with a parent's OK) and accept the privacy notice.</label>
+        <a href="./privacy.html" target="_blank">Privacy notice</a>
+      </p>
+      <div id="join-choices">
+        <button type="button" data-provider="google" disabled><img src="./src/google.svg" alt="" width="20" height="20" /> Continue with Google</button>
+        <button type="button" data-provider="twitter" disabled><img src="./src/x.svg" alt="" width="20" height="20" /> Continue with X</button>
+        <button id="join-guest" type="button"><img src="./src/guest.svg" alt="" width="20" height="20" /> Join as a Guest</button>
+      </div>
+      <p id="join-note"></p>
+    </div>
+    <form id="player-form">
+      <div>
+        <input id="username" type="text" aria-label="Username" placeholder="Nickname, not full name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
+        <p class="agree">
+          <input id="player-agrees" type="checkbox" />
+          <label for="player-agrees">I'm 13+ (under 18 with a parent's OK) and accept the privacy notice.</label>
+          <a href="./privacy.html" target="_blank">Privacy notice</a>
+        </p>
+        <p id="player-public">Everybody can see this name.</p>
+      </div>
+      <div id="player-actions">
+        <button id="player-start" class="primary" type="submit"></button>
+        <button id="forget-me" type="button">Delete my data</button>
+        <button id="leave-leaderboard" type="button">Leave the leaderboard</button>
+      </div>
+    </form>
+    <div id="forget-question" role="group" aria-labelledby="forget-title">
+      <h3 id="forget-title">Delete your data?</h3>
+      <p>This erases your username. Your times and distances stay in our totals, without a name. It cannot be undone.</p>
+      <div>
+        <button id="forget-for-good" type="button">Delete for good</button>
+        <button id="keep-me" class="primary" type="button">Keep it</button>
+      </div>
+    </div>
+    <button id="close-player" type="button">Back</button>
+  </div>
+</dialog>
+
+<dialog id="profile" aria-labelledby="profile-name">
+  <div class="panel">
+    <h2 id="profile-name" tabindex="-1" autofocus></h2>
+    <dl>
+      <div><dt class="label">Places reached</dt><dd id="profile-places"></dd></div>
+      <div><dt class="label">Sailed</dt><dd id="profile-sailed"></dd></div>
+    </dl>
+    <ul id="profile-achievements" class="badges" aria-label="Achievements"></ul>
+    <ul id="profile-reached" tabindex="0" aria-label="Places you reached"></ul>
+    <p id="profile-empty">Sail to a place to collect it.</p>
+    <div id="profile-actions">
+      <button id="profile-leaderboard" type="button" hidden>Leaderboard</button>
+      <button id="change-name" type="button">Change name</button>
+      <button id="share-profile" type="button" hidden>Share</button>
+      <button id="profile-account" type="button" hidden></button>
+    </div>
+    <button id="close-profile" type="button">Close</button>
+  </div>
+</dialog>
+
+<dialog id="share-card" aria-labelledby="share-title">
+  <div class="panel">
+    <h2 id="share-title" tabindex="-1" autofocus>Share</h2>
+    <img id="share-picture" alt="" width="1080" height="1080" />
+    <a id="share-download" class="button primary" download="aruebo.png">Download picture</a>
+    <a id="share-x" class="button" target="_blank" rel="noopener">Post on X</a>
+    <p>Add the picture to your post.</p>
+    <button id="close-share" type="button">Close</button>
+  </div>
+</dialog>
+
+<dialog id="leaderboard" aria-labelledby="leaderboard-title">
+  <div class="panel">
+    <h2 id="leaderboard-title" tabindex="-1" autofocus>This week</h2>
+    <p id="leaderboard-message" role="status"></p>
+    <div id="leaderboard-list" tabindex="0">
+      <table>
+        <thead><tr><th class="label" scope="col">#</th><th class="label" scope="col">Player</th><th class="label" scope="col">Distance</th><th class="label" scope="col">Places</th></tr></thead>
+        <tbody id="leaderboard-rows"></tbody>
+      </table>
+    </div>
+    <div id="leaderboard-foot">
+      <p><strong id="leaderboard-you"></strong> <span id="leaderboard-note"></span></p>
+      <button id="leaderboard-sign-in" class="primary" type="button">Sign in to join</button>
+      <button id="leaderboard-name" type="button"></button>
+    </div>
+    <button id="close-leaderboard" type="button">Close</button>
+  </div>
+</dialog>
+
+<dialog id="home-screen" aria-labelledby="home-screen-title">
+  <div class="panel">
+    <section>
+      <h2 id="home-screen-title" tabindex="-1" autofocus>Play full screen</h2>
+      <p>Browsers on an iPhone keep their bars on the screen. From your Home Screen, Aruebo opens without them.</p>
+    </section>
+    <ol>
+      <li>Tap Share <svg viewBox="0 0 20 24" aria-hidden="true"><path d="M6 9H2v13h16V9h-4M10 15V2M6 6l4-4 4 4" /></svg> in Safari or its menu.</li>
+      <li>Tap “Add to Home Screen”, then “Add”.</li>
+      <li>Start Aruebo from there.</li>
+    </ol>
+    <section>
+      <p>In Brave or another browser, copy the link and open it in Safari first.</p>
+      <p>If you play with an account, you may have to sign in there once more.</p>
+    </section>
+    <div>
+      <button id="copy-address" type="button">Copy link</button>
+      <button id="close-home-screen" class="primary" type="button">Got it</button>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="/src/entry.js"></script>
+</body>
+</html>
