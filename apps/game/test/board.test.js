@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createBoardInput } from '../src/board.js';
 import { createBoatState, stepBoat } from '../src/boat.js';
 import { controlsFromTilt } from '../src/input.js';
+import { describeController } from '../src/controller-status.js';
 
 const NEUTRAL = { pitch: 0, roll: 0 };
 const encoder = new TextEncoder();
@@ -140,8 +141,28 @@ test('tilt older than half a second is neutral, and the reason is told apart', a
   assert.equal(board.status().link, 'silent');
   await serial.send('{"type":"device.status","message":"Sensor read failed; measurements paused until reconnect"}\n');
   assert.equal(board.status().link, 'sensor');
+  assert.match(board.status().diagnostic.message, /Sensor read failed/);
   await hold({ frontDown: 30 });
   assert.equal(board.status().link, 'live');
+});
+
+test('the board panel shows the firmware diagnostic from the serial line', async () => {
+  const { clock, serial, board } = await connected();
+  clock.ms = 3001;
+  await serial.send(
+    '{"type":"device.status","message":"I2C address probe","i2cAddress":"0x68","probeCode":2}\n',
+    '{"type":"device.status","message":"I2C address probe","i2cAddress":"0x69","probeCode":2}\n',
+    '{"type":"device.status","message":"No I2C ACK at 0x68 or 0x69; check sensor power, ground, SDA and SCL; retrying"}\n',
+  );
+  const status = board.status();
+  assert.equal(status.link, 'sensor');
+  assert.equal(status.diagnostic.i2cAddress, '0x69');
+  assert.equal(status.diagnostic.probeCode, 2);
+  const { short, detail } = describeController(status);
+  assert.match(short, /no ACK/i);
+  assert.match(detail, /I²C code 2/);
+  assert.match(detail, /0x69/);
+  assert.match(detail, /code: NO-ACK 2 at 0x69/);
 });
 
 test('calibration takes the held position as level and the boat rests meanwhile', async () => {
