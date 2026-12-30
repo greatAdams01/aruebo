@@ -119,3 +119,5 @@ GitHub runs all of them on every push, see [checks.yml](.github/workflows/checks
 The code is under the [MIT licence](LICENSE), © 2026 Great Adams.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). It was changed for play and is not for navigation. The fonts are under the SIL Open Font License. [THIRD-PARTY.md](THIRD-PARTY.md) lists what is not covered by the MIT licence.
+
+Built with Capy (https://capy.ai).
